@@ -430,9 +430,9 @@ const modules = [
  ['gpt','🤖','GPT 助手','GPT Assistants'],['time','⏱️','时间记录','Time Log'],['data','📊','数据中心','Data Center'],['custom','🧩','自定义首页','Customize Home']
 ];
 const views = {
- study:['学习记录','学习计划','科目管理','能力进度','学习成果'],work:['工作安排','课程日历','备课记录','工作时长','工作收入'],finance:['收入','支出','月度预算','储蓄目标','旅居基金'],
+ study:['学习记录','学习安排','学习报告','学习计划','科目管理','能力进度','学习成果'],work:['工作记录','工作安排','工作收入','课程日历','备课记录','工作时长'],finance:['收入','支出','账户','转账','月度预算','储蓄目标','旅居基金'],
  life:['生活日志','睡眠','运动','饮食','心情','习惯'],culture:['作品','Repo'],travel:['城市收藏','旅居灵感','行程','旅行预算','远程工作准备'],ideas:['待整理','已整理'],
- time:['有效学习','设备使用','工作时间','其他时间'],review:['五日周期','周复盘','月复盘','自定义周期'],goals:['长期愿景','阶段目标','里程碑'],archive:['个人成果','人生足迹','作品 Repo'],gpt:['AI 角色']
+ time:['有效学习','设备使用','工作时间','其他时间'],review:['每日复盘','五日周期','周复盘','月复盘','自定义周期'],goals:['长期愿景','阶段目标','里程碑'],archive:['个人成果','人生足迹','作品 Repo'],gpt:['AI 角色']
 };
 const tabs=['成长总览','周期复盘','目标路线','成长档案'],routes=['growth','review','goals','archive'];
 const colors=['#E4EDFF','#E3F3E8','#FFF0D9','#EDE5FA','#FBE6EC','#E3F1F3'];
@@ -574,7 +574,7 @@ function nav(){
 function actionable(el,to){el.dataset.to=to;el.tabIndex=0;el.setAttribute('role','link')}
 function goalList(){return rows('goals').map(r=>'<div class="goal"><div class="row"><span translate="no">'+esc(r.title)+'</span><small>'+(r.value??'—')+(r.value!=null?'%':'')+'</small></div>'+progress(r.value)+'</div>').join('')||'<small>尚未记录目标</small>'}
 function tasks(el){
- const rs=rows('home').filter(r=>r.date===today()),done=rs.filter(r=>r.done).length;
+ const rs=state.records.filter(r=>r.date===today()&&(r.page==='home'||['学习安排','学习计划','工作安排','课程日历'].includes(r.kind))),done=rs.filter(r=>r.done).length;
  el.innerHTML='<div class="row"><h3>🗓️ 今日安排</h3><small>'+done+'/'+rs.length+'</small></div>'+rs.map(r=>'<div class="row"><label><input type="checkbox" data-task="'+esc(r.id)+'" '+(r.done?'checked':'')+'><span translate="no" style="'+(r.done?'text-decoration:line-through':'')+'">'+esc(r.title)+'</span></label><button class="linklike" data-edit="'+esc(r.id)+'">编辑</button></div>').join('')+'<form class="add" id="addTask"><input name="title" required placeholder="添加新任务" aria-label="添加新任务"><button aria-label="添加任务">＋</button></form>'+progress(rs.length?100*done/rs.length:0);
 }
 function dailyStudy(){let mon=new Date();mon.setHours(0,0,0,0);mon.setDate(mon.getDate()-(mon.getDay()+6)%7);
@@ -598,7 +598,7 @@ function home(){
 function growth(){
  page.replaceChildren($('#growthTemplate').content.cloneNode(true));
  const bar=$('.tabs',page);bar.innerHTML=tabs.map((s,i)=>'<a href="#'+routes[i]+'" class="'+(routes[i]===current?'active':'')+'">'+s+'</a>').join('');
- if(current!=='growth'){while(bar.nextElementSibling)bar.nextElementSibling.remove();recordsPage(current);return}
+ if(current!=='growth'){while(bar.nextElementSibling)bar.nextElementSibling.remove();recordsPage(current);enhanceModule(current);return}
  all('.tile',page).forEach((el,i)=>{actionable(el,['review','goals','archive','archive'][i]);if(space==='mine')$('strong',el).textContent=[rating(),rows('goals').length+' 项',rows('archive').filter(r=>r.kind==='个人成果').length+' 项',rows('archive').filter(r=>r.kind==='人生足迹').length+' 条'][i]});
  const sections=all('.card',page);
  if(space==='mine')plotGrowth(sections,state.records);
@@ -612,15 +612,15 @@ function record(r){
  const parent=state.records.find(p=>p.id===r.parent);
  return '<article class="record" id="r-'+esc(r.id)+'"><header><div><strong translate="no">'+esc(r.title)+'</strong><br><small>'+esc([r.page==='review'&&r.end?r.date+' 至 '+r.end:r.date,r.kind,r.category,r.status].filter(Boolean).join(' · '))+(r.tag?' · <span translate="no">'+esc(r.tag)+'</span>':'')+'</small></div><button data-edit="'+esc(r.id)+'">编辑</button></header>'+(parent?'<small>'+(r.page==='archive'?'来源 Repo':'所属作品')+' · <span translate="no">'+esc(parent.title)+'</span>'+'</small>':'')+(r.value!=null?'<div>'+r.value+' '+esc(unit(r.page,r.kind))+'</div>':'')+(r.note||r.page==='archive'&&parent?.note?'<p translate="no">'+esc(r.note||parent.note)+'</p>':'')+(r.visits?'<small>观看记录 · '+esc(r.visits)+'</small>':'')+(r.image?'<img alt="记录配图" src="'+esc(r.image)+'">':'')+(r.url?'<a target="_blank" rel="noopener" href="'+esc(r.url)+'">打开链接 ↗</a>':'')+(r.kind==='作品'?'<button data-repo="'+esc(r.id)+'">写 Repo</button>':'')+(r.kind==='Repo'?'<button data-collect="'+esc(r.id)+'">收录至成长档案</button>':'')+'</article>';
 }
-function unit(p,k){if(p==='finance'||['工作收入','旅行预算'].includes(k))return '元';if(p==='goals'||k==='能力进度')return '%';if(p==='time'||['学习记录','工作时长','睡眠','运动'].includes(k))return 'min';if(k==='作品')return '星';return ''}
+function unit(p,k){if(p==='finance'||['工作收入','旅行预算'].includes(k))return '元';if(p==='goals'||k==='能力进度')return '%';if(p==='time'||['学习记录','工作记录','工作时长','睡眠','运动'].includes(k))return 'min';if(k==='作品')return '星';return ''}
 function heading(id){let m=info(id);if(!m)return '';return '<section class="hero" style="background:'+colors[({study:0,work:1,finance:2,life:4,culture:3,travel:1,ideas:2,gpt:3,time:5,data:0,custom:4})[id]]+'"><small>'+esc(m[3].toUpperCase())+'</small><h2>'+m[1]+' '+esc(m[2])+'</h2></section>'}
 function recordsPage(id){
- const rs=rows(id),types=views[id];
+ const rs=rows(id),types=visibleTypes(id);
  if(!routes.includes(id))page.insertAdjacentHTML('beforeend',heading(id));
  if(id==='culture'){const art=$('.culture',$('#homeTemplate').content).cloneNode(true);$('small:last-child',art)?.remove();page.append(art)}
  let extra=id==='work'?calendar(rs,monthOffset):'';
  if(id==='life')extra='<section class="card"><h3>本周习惯</h3><p>'+rs.filter(r=>r.kind==='习惯'&&r.date<=today()&&new Date(today())-new Date(r.date)<7*86400000).length+' 次记录</p></section>';
- if(id==='finance')extra='<section class="card"><h3>本月收支</h3><div>收入 ¥'+sum(rs.filter(r=>r.kind==='收入'&&r.date.startsWith(today().slice(0,7))).concat(rows('work').filter(r=>r.kind==='工作收入'&&r.date.startsWith(today().slice(0,7)))))+'　支出 ¥'+sum(rs.filter(r=>r.kind==='支出'&&r.date.startsWith(today().slice(0,7))))+'</div></section>';
+ if(id==='finance')extra='<section class="card"><h3>本月收支</h3><div>收入 ¥'+sum(rs.filter(r=>r.kind==='收入'&&r.date.startsWith(today().slice(0,7))).concat(rows('work').filter(r=>r.kind==='工作收入'&&r.status!=='待结算'&&r.date.startsWith(today().slice(0,7)))))+'　支出 ¥'+sum(rs.filter(r=>r.kind==='支出'&&r.date.startsWith(today().slice(0,7))))+'</div></section>';
  if(id==='travel')extra='<section class="card"><h3>✈️ 2027 旅居基金</h3><strong>¥'+sum(rows('finance').filter(r=>r.kind==='旅居基金'))+'</strong>'+link('finance','管理储蓄 →')+'</section>';
  if(id==='study'||id==='time')extra='<section class="card"><h3>时长分布</h3>'+timeBars(id==='time'?rs:rs.filter(r=>r.kind==='学习记录').concat(rows('time').filter(r=>r.kind==='有效学习')))+'</section>';
  if(id==='gpt'||id==='review')extra='<section class="card"><div class="toolbar"><button id="prompt">复制数据分析提示词</button><a href="'+esc(state.gpt)+'" target="_blank" rel="noopener">打开 ChatGPT ↗</a></div></section>';
@@ -628,7 +628,7 @@ function recordsPage(id){
  const books=rs.filter(r=>r.kind==='作品'),year=today().slice(0,4),yearRows=rs.filter(r=>r.date.startsWith(year));extra+='<section class="card"><h3>'+year+' 年度文化报告</h3><p>'+yearRows.filter(r=>r.kind==='作品').length+' 部作品 · '+yearRows.filter(r=>r.kind==='Repo').length+' 篇 Repo</p><div class="toolbar"><select id="genre" aria-label="作品类别"><option value="">全部类别</option>'+[...new Set(books.map(r=>r.category).filter(Boolean))].map(g=>'<option '+(g===genre?'selected':'')+'>'+esc(g)+'</option>').join('')+'</select><button id="favorite" aria-pressed="'+favorite+'">'+(favorite?'显示全部':'⭐ 五星收藏')+'</button></div></section>';
  }
  if(dayFilter&&id==='work')extra+='<button id="clearDay">'+dayFilter+' · 显示全部日期</button>';
- const list=rs.filter(r=>(!filter||r.kind===filter)&&(!dayFilter||id!=='work'||r.date===dayFilter)&&(id!=='culture'||(!genre||r.category===genre)&&(!favorite||r.kind==='作品'&&r.value===5))).sort((a,b)=>b.date.localeCompare(a.date));
+ const list=rs.filter(r=>(!filter||r.kind===filter||filter==='工作记录'&&['备课记录','工作时长'].includes(r.kind)||filter==='工作安排'&&r.kind==='课程日历'||filter==='学习安排'&&r.kind==='学习计划')&&(!dayFilter||id!=='work'||r.date===dayFilter)&&(id!=='culture'||(!genre||r.category===genre)&&(!favorite||r.kind==='作品'&&r.value===5))).sort((a,b)=>b.date.localeCompare(a.date));
  page.insertAdjacentHTML('beforeend',extra+'<section class="card"><div class="row"><h3>'+esc(tabs[routes.indexOf(id)]||info(id)?.[2]||'记录')+'</h3><button id="newRecord">＋ 添加</button></div><div class="chips">'+['',...types].map(t=>'<button data-filter="'+esc(t)+'" aria-pressed="'+(t===filter)+'">'+esc(t||'全部')+'</button>').join('')+'</div>'+(['culture','archive'].includes(id)?'<button id="wall">'+(wall?'切换时间线':'切换收藏墙')+'</button>':'')+'<div class="'+(wall&&['culture','archive'].includes(id)?'wall':'stack')+'">'+(list.map(record).join('')||'<p class="empty">还没有'+esc(filter||'记录')+'，可用右上角「＋ 添加」开始。</p>')+'</div></section>');
  if(id==='time')page.insertAdjacentHTML('beforeend','<small>ActivityWatch 自动记录 · 尚未连接</small>');
 }
@@ -639,7 +639,7 @@ function settings(){
 function dataPage(){page.innerHTML=heading('data')+'<section class="card"><h3>本地数据</h3><p>'+state.records.length+' 条记录 · '+(space==='demo'?'演示空间':'我的空间')+'</p><div class="toolbar"><button data-export="json">完整 JSON 备份</button><button data-export="csv">导出 CSV</button><button data-export="md">导出 Markdown</button></div><label>导入 Excel、PDF、JSON、CSV 或 Markdown<input id="importFile" type="file" accept=".xls,.xlsx,.pdf,.json,.csv,.md,.markdown"></label><small>JSON 恢复会替换当前空间；CSV 按记录 ID 合并。Markdown 打开为待整理笔记，保存后可在灵感收纳箱查看。</small></section><section class="card"><h3>外部连接</h3><p>Obsidian、ChatGPT 数据同步、Codex、日历、ActivityWatch · 尚未连接</p><small>Excel 按工作表、PDF 按文字页存入灵感收纳箱。扫描件需先 OCR。</small></section>'}
 function render(){
  current=route();document.body.classList.toggle('cultural',current==='culture');nav();page.replaceChildren();
- if(current==='home')home();else if(routes.includes(current))growth();else if(current==='custom')settings();else if(current==='data')dataPage();else if(current==='culture')culturePage({page,rows:rows('culture'),space,esc,edit,change,notify,run});else recordsPage(current);
+ if(current==='home'){home();enhanceHome();}else if(routes.includes(current))growth();else if(current==='custom')settings();else if(current==='data')dataPage();else if(current==='culture')culturePage({page,rows:rows('culture'),space,esc,edit,change,notify,run});else {recordsPage(current);enhanceModule(current);}
  page.insertAdjacentHTML('beforeend','<div class="stamp">Better Me Studio Online · '+(space==='demo'?'演示空间 · 示例数据':'我的空间 · 云端同步')+'</div>');
  if(storageBlocked)page.insertAdjacentHTML('afterbegin','<p role="alert">本地数据无法读取，已暂停写入以保留数据。</p>');
  document.documentElement.lang=lang==='en'?'en':'zh-CN';locale.update(document.body);search();
@@ -647,14 +647,14 @@ function render(){
 function field(name,label,value='',type='text',attrs=''){return '<label>'+label+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+attrs+'></label>'}
 function options(name,label,choices,val){return '<label>'+label+'<select name="'+name+'">'+choices.map(c=>{let [v,t]=Array.isArray(c)?c:[c,c];return '<option value="'+esc(v)+'" '+(v===val?'selected':'')+'>'+esc(t)+'</option>'}).join('')+'</select></label>'}
 function edit(r){
- const id=r.page,types=views[id]||['任务'];
+ const id=r.page,types=visibleTypes(id,r.kind);
  form.innerHTML='<h3>'+esc(r.id?'编辑记录':'添加记录')+'</h3>'+options('kind','分类',types,r.kind)+field('title','名称',r.title,'text','required maxlength="240"')+field('date',id==='review'?'周期开始':'日期',r.date||today(),'date','required')+'<div class="stack" id="specific"></div>'+field('tag','标签',r.tag)+'<label>笔记 / Markdown<textarea name="note">'+esc(r.note)+'</textarea></label>'+field('url','链接',r.url,'url')+'<label>图片<input name="photo" type="file" accept="image/png,image/jpeg,image/webp"></label><div class="toolbar"><button type="submit">保存</button><button type="button" id="cancel">取消</button>'+(r.id?'<button type="button" id="remove">删除</button>':'')+'</div>';
  function specifics(){
   const k=form.elements.kind.value,u=unit(id,k);
   let content=u?field('value',u,r.value,'number','min="0" step="any" '+(u==='%'?'max="100"':u==='星'?'max="5"':'')):'';
   if(k==='作品')content+=field('visits','观看日期（多次用逗号分隔）',r.visits)+field('category','作品类别',r.category,'text','list="genres"')+'<datalist id="genres">'+['书籍','电影','纪录片','电视剧','音乐剧','话剧','展览','播客'].map(s=>'<option>'+s+'</option>').join('')+'</datalist>'+options('status','观看状态',['想看','进行中','已完成'],r.status);
   if(k==='Repo')content+=options('parent','所属作品',[['','选择作品'],...rows('culture').filter(p=>p.kind==='作品').map(p=>[p.id,p.title])],r.parent)+options('status','创作状态',['草稿','已完成'],r.status);
-  if(id==='review'){content+=field('end','周期结束',r.end||r.date||today(),'date');dimensions.forEach(([name,max],i)=>{content+=field('dim'+i,name+'（满分 '+max+'，未知留空）',r['dim'+i],'number','min="0" max="'+max+'"')})}
+  if(['学习安排','工作安排','学习计划','课程日历'].includes(k))content+=field('status','时间或备注',r.status); if(k==='工作收入')content+=options('status','结算状态',['已到账','待结算'],r.status||'已到账'); if(id==='finance'&&['收入','支出','账户','转账'].includes(k))content+=field('category','账户 / 分类',r.category); if(id==='review'){content+=field('end','周期结束',r.end||r.date||today(),'date');dimensions.forEach(([name,max],i)=>{content+=field('dim'+i,name+'（满分 '+max+'，未知留空）',r['dim'+i],'number','min="0" max="'+max+'"')})}
   $('#specific').innerHTML=content;
  }
  function applyPeriod() {
@@ -736,7 +736,7 @@ page.onchange=e=>run(async()=>{const el=e.target,d=el.dataset;
  if(el.id==='importFile'){try{await importFile(el.files[0])}finally{el.value=''}}
 });
 page.onclick=e=>run(async()=>{const el=e.target.closest('button,[data-to]');if(!el)return;const d=el.dataset;
- if(d.to){location.hash=d.to;return}if(d.edit)edit(state.records.find(r=>r.id===d.edit));
+ if(d.quick){const [p,k]=d.quick.split('|');edit({page:p,kind:k,date:today()});return} if(el.id==='studyReport'){openReport();return} if(d.to){location.hash=d.to;return}if(d.edit)edit(state.records.find(r=>r.id===d.edit));
  if('filter'in d){filter=d.filter;render()}if(el.id==='wall'){wall=!wall;render()}
  if(el.id==='favorite'){favorite=!favorite;render()}
  if('month'in d){monthOffset+=Number(d.month);dayFilter='';render()}
@@ -763,6 +763,27 @@ async function openMine(){try{if(!cloudDB)throw Error('无法加载云端服务'
 $('#cloudLogin').onclick=openMine;$('#cloudRefresh').onclick=openMine;$('#cloudBackup').onclick=()=>exportFile('json');$('#cloudLogout').onclick=async()=>{await cloudQueue;if(cloudFailed){cloudStatus('请先备份未同步的数据');return}if(cloudDB)await cloudDB.auth.signOut();cloudUser=null;cloudReady=false;space='demo';state=load();render();cloudStatus('演示空间 · 已退出')};window.addEventListener('beforeunload',e=>{if(pending||cloudFailed){e.preventDefault();e.returnValue=''}});
 
 function askPassword(){return new Promise(resolve=>{const d=document.createElement('dialog');d.innerHTML='<form method="dialog"><label>登录密码<input type="password" autocomplete="current-password" required></label><button value="ok">登录</button><button value="cancel" formnovalidate>取消</button></form>';document.body.append(d);d.onclose=()=>{const v=d.returnValue==='ok'?d.querySelector('input').value:null;d.remove();resolve(v)};d.showModal()})}
+
+
+function visibleTypes(id,old){const groups={study:['学习记录','学习安排','学习报告'],work:['工作记录','工作安排','工作收入']};let a=[...(groups[id]||views[id]||['任务'])];if(old&&!a.includes(old))a.push(old);return a}
+function quick(p,k){return '<button data-quick="'+p+'|'+k+'">＋ '+k+'</button>'}
+function periodRows(p,k){return rows(p).filter(r=>k.includes(r.kind)&&r.date.startsWith(today().slice(0,7)))}
+function moneyRows(){return rows('finance').filter(r=>r.kind==='收入').concat(rows('work').filter(r=>r.kind==='工作收入'&&r.status!=='待结算'))}
+function enhanceHome(){const d=today(),rs=state.records.filter(r=>r.date===d);page.insertAdjacentHTML('afterbegin','<section class="card"><h3>今日概览</h3><p>学习 '+sum(rs.filter(r=>['学习记录','有效学习'].includes(r.kind)))+' 分钟 · 工作 '+sum(rs.filter(r=>['工作记录','工作时长','工作时间'].includes(r.kind)))+' 分钟 · 收入 ¥'+sum(moneyRows().filter(r=>r.date===d))+'</p><div class="toolbar">'+quick('study','学习记录')+quick('work','工作记录')+quick('finance','收入')+quick('finance','支出')+quick('life','生活日志')+'</div><a href="#custom">编辑布局与主题 →</a></section>')}
+function enhanceModule(id){let html='';if(id==='study'){const reports=rows('study').filter(r=>r.kind==='学习报告');const days=dailyStudy();html='<h3>学习安排与报告</h3><div class="toolbar">'+quick('study','学习安排')+quick('study','学习记录')+'<button id="studyReport">导入 / 粘贴学习报告</button></div><p>本周已记录 '+Math.round(days.reduce((a,b)=>a+b,0)*60)+' 分钟 · '+reports.length+' 份报告</p>'+days.map((v,i)=>'<small>'+['周一','周二','周三','周四','周五','周六','周日'][i]+' · '+Math.round(v*60)+' 分钟</small>'+progress(v/Math.max(1,...days)*100)).join('')+'<p>报告分析：按明确字段提取，未记录不推断；AI 分析尚未连接。</p>'+reports.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3).map(r=>'<details><summary>'+esc(r.title)+'</summary><pre style="white-space:pre-wrap">'+esc(reportSummary(r.note||''))+'</pre></details>').join('');}if(id==='work'){html='<h3>本月工作概览</h3><p>工作 '+sum(periodRows('work',['工作记录','工作时长']))+' 分钟 · 已到账 ¥'+sum(periodRows('work',['工作收入']).filter(r=>r.status!=='待结算'))+' · 待结算 ¥'+sum(periodRows('work',['工作收入']).filter(r=>r.status==='待结算'))+'</p><div class="toolbar">'+quick('work','工作记录')+quick('work','工作安排')+quick('work','工作收入')+'</div>'}if(id==='finance'){let m=today().slice(0,7),inc=sum(moneyRows().filter(r=>r.date.startsWith(m))),out=sum(periodRows('finance',['支出']));html='<h3>财务概览</h3><p>本月收入 ¥'+inc+' · 支出 ¥'+out+' · 净收支 ¥'+(inc-out)+'</p><p>账户登记余额 ¥'+sum(rows('finance').filter(r=>r.kind==='账户'))+'（手动登记，非实时资产）</p><p>月度预算 ¥'+sum(periodRows('finance',['月度预算']))+'</p>'+rows('finance').filter(r=>r.kind==='储蓄目标').map(r=>'<p>'+esc(r.title)+' · 目标 ¥'+(r.value||0)+'</p>').join('')+'<div class="toolbar">'+['收入','支出','账户','转账','月度预算','储蓄目标'].map(k=>quick('finance',k)).join('')+'</div>'}if(id==='review'){html='<h3>复盘与行动</h3><div class="toolbar">'+quick('review','每日复盘')+quick('review','五日周期')+quick('review','月复盘')+'</div><p>客观数据请参考首页及各模块；主观评价由本人填写。</p>'}if(html)page.insertAdjacentHTML('afterbegin','<section class="card">'+html+'</section>')}
+function reportSummary(t){const lines=t.split(/\r?\n/);const matches=lines.filter(l=>/累计|日均|平均|未学习|学习时长|学习成果|薄弱|复习重点|后续行动|能力进步|统计周期/.test(l)&&!/^\s*[-| :]+$/.test(l));return matches.slice(0,14).join('\n')||'未识别明确统计字段，请查看报告原文。'}
+function parseStudyReport(text){
+ const year=text.match(/\b(20\d{2})-\d{2}-\d{2}/)?.[1]||today().slice(0,4), out=new Map();
+ function duration(t){if(/未计时|未记录|未知/.test(t))return '';let h=t.match(/(\d+(?:\.\d+)?)\s*(?:小时|h)/i),m=t.match(/(\d+(?:\.\d+)?)\s*(?:分钟|分|min)/i);return h||m?Math.round(Number(h?.[1]||0)*60+Number(m?.[1]||0)):''}
+ for(const line of text.split(/\r?\n/)){if(!line.trim().startsWith('|'))continue;const c=line.trim().replace(/^\||\|$/g,'').split('|').map(x=>x.trim());if(c.length<3)continue;let d=c[0].match(/^(?:(20\d{2})[-/])?(\d{1,2})\s*(?:月|\/|-)\s*(\d{1,2})(?:\s*日)?/);if(!d)continue;let date=(d[1]||year)+'-'+d[2].padStart(2,'0')+'-'+d[3].padStart(2,'0');if(!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)continue;let v=duration(c[1]),note=c.slice(2).join(' | ');if(v===''&&!/未计时|未记录|未知/.test(c[1])){v=duration(c[2]);note='';if(v==='')continue}if(!out.has(date)||note)out.set(date,{date,value:v,note,title:note||'学习报告记录'});}
+ return [...out.values()].sort((a,b)=>a.date.localeCompare(b.date));
+}
+function openReport(){const d=document.createElement('dialog');d.style.maxWidth='min(94vw,900px)';d.innerHTML='<form method="dialog"><h3>导入学习报告</h3><label>Markdown / TXT 文件<input type="file" accept=".md,.markdown,.txt"></label><label>或粘贴报告<textarea rows="10"></textarea></label><button type="button" id="parseReport">提取并预览</button><div id="reportRows"></div><button type="button" id="addReportRow">＋ 手动添加一行</button><button type="button" id="commitReport">确认导入并更新统计</button><button value="cancel">取消</button></form>';document.body.append(d);const f=d.querySelector('input'),t=d.querySelector('textarea'),box=d.querySelector('#reportRows');let source='',spaceAtOpen=space;
+ const existing=date=>rows('study').filter(r=>r.date===date&&['学习记录','有效学习'].includes(r.kind));
+ function add(r){const el=document.createElement('div');el.className='card';el.innerHTML='<label><input type="checkbox" class="take" '+(!existing(r.date).length?'checked':'')+'> 导入此条</label><label>日期<input class="rd" type="date" value="'+esc(r.date)+'"></label><label>学习分钟（未知留空）<input class="rv" type="number" min="0" step="1" value="'+esc(r.value)+'"></label><label>学习内容<textarea class="rn" rows="2">'+esc(r.note||r.title||'')+'</textarea></label><small class="duplicate"></small>';box.append(el);const check=()=>{let hits=existing(el.querySelector('.rd').value);el.querySelector('.duplicate').textContent=hits.length?'已有 '+hits.length+' 条同日学习记录，默认跳过；仅在确认是额外活动时勾选。':'';if(hits.length)el.querySelector('.take').checked=false};el.querySelector('.rd').onchange=check;check()}
+ f.onchange=async()=>{if(f.files[0])t.value=await f.files[0].text()};d.querySelector('#parseReport').onclick=()=>{source=t.value.trim();box.replaceChildren();parseStudyReport(source).forEach(add);if(!box.children.length)notify('未识别逐日表，请手动添加或调整报告格式')};d.querySelector('#addReportRow').onclick=()=>add({date:today(),value:'',note:''});
+ d.querySelector('#commitReport').onclick=()=>run(()=>{if(space!==spaceAtOpen)throw Error('空间已切换，请重新导入');const text=t.value.trim();if(!text)throw Error('请输入报告');if(source&&source!==text)throw Error('报告已修改，请重新提取');if(rows('study').some(r=>r.kind==='学习报告'&&r.note===text))throw Error('此报告已导入');let entries=[],seen=new Set();for(const el of box.children){if(!el.querySelector('.take').checked)continue;let date=el.querySelector('.rd').value,v=el.querySelector('.rv').value,note=el.querySelector('.rn').value.trim();if(!date||!/^\d{4}-\d{2}-\d{2}$/.test(date)||v!==''&&(!Number.isFinite(+v)||+v<0))throw Error('请检查日期和时长');let key=JSON.stringify([date,v,note]);if(seen.has(key)||existing(date).some(r=>(r.value??'')===(v===''?'':+v)&&r.note===note))continue;seen.add(key);entries.push({id:crypto.randomUUID(),page:'study',kind:'学习记录',date,title:(note||'学习报告记录').slice(0,240),note,...(v===''?{}:{value:+v}),tag:'报告导入'})}if(!box.children.length)throw Error('请先提取并预览');if(!confirm('确认导入 '+entries.length+' 条学习记录及报告原文？'))return;change(s=>s.records.push(...entries,{id:crypto.randomUUID(),page:'study',kind:'学习报告',title:(text.split('\n')[0].replace(/^#+\s*/, '')||'学习报告').slice(0,240),date:today(),note:text}));d.close();notify('已导入 '+entries.length+' 条学习记录，统计已更新')});d.onclose=()=>d.remove();d.showModal()}
+
 
 render();
 
