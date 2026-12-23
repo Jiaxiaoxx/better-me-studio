@@ -228,7 +228,7 @@ function render(){
  page.querySelector('.decorbanner30')?.remove();
  const intro=page.querySelector('.intro'),overview=[...page.querySelectorAll('section.card')].find(x=>x.querySelector('h3')?.textContent==='今日概览');
  if(intro)page.prepend(intro);
- if(overview)overview.append(planFrame(true));
+ if(overview)overview.append(planFrame(false,"home"));
  }locale.update(document.body);search();addRecordFilters();
  if(['study','work'].includes(current)){for(const el of page.querySelectorAll('.record')){const r=state.records.find(x=>'r-'+x.id===el.id);if(!r||!['学习记录','学习安排','学习计划','工作记录','工作安排','课程日历','备课记录','工作时长'].includes(r.kind))continue;const b=document.createElement('button');b.textContent='删除';b.onclick=()=>{if(confirm('删除此事项？'))change(n=>n.records=n.records.filter(x=>x.id!==r.id))};el.querySelector('header')?.append(b);if(Number.isFinite(r.a)&&Number.isFinite(r.b)){const fmt=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');const t=document.createElement('small');t.textContent=fmt(r.a)+'–'+fmt(r.b);el.append(t)}}}
 }
@@ -244,7 +244,7 @@ function edit(r){
   if(k==='作品')content+=field('visits','观看日期（多次用逗号分隔）',r.visits)+field('category','作品类别',r.category,'text','list="genres"')+'<datalist id="genres">'+['书籍','电影','纪录片','电视剧','音乐剧','话剧','展览','播客'].map(s=>'<option>'+s+'</option>').join('')+'</datalist>'+options('status','观看状态',['想看','进行中','已完成'],r.status);
   if(k==='Repo')content+=options('parent','所属作品',[['','选择作品'],...rows('culture').filter(p=>p.kind==='作品').map(p=>[p.id,p.title])],r.parent)+options('status','创作状态',['草稿','已完成'],r.status);
   if(['学习安排','工作安排','学习计划','课程日历'].includes(k))content+=field('status','时间或备注',r.status); if(k==='工作收入')content+=options('status','结算状态',['已到账','待结算'],r.status||'已到账'); if(['study','work','life'].includes(id))content+=options('category','小分类',['',...new Set([...cats31(id),...(r.category?[r.category]:[])])],r.category||''); if(id==='finance'&&['收入','支出','账户','转账'].includes(k))content+=field('category','账户 / 分类',r.category); if(id==='review'){content+=field('end','周期结束',r.end||r.date||today(),'date');dimensions.forEach(([name,max],i)=>{content+=field('dim'+i,name+'（满分 '+max+'，未知留空）',r['dim'+i],'number','min="0" max="'+max+'"')})}
-  if(plannerKind(k)){const clock=v=>Number.isFinite(v)?String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0'):'';content+=options('planDone','完成状态',[['false','待完成'],['true','已完成']],String(r.id&&r.kind===k?((completedKinds.includes(k)&&!r.planDoneExplicit?true:!!r.done)):completedKinds.includes(k)))+field('planBegin','开始时间（选填）',clock(r.a),'time')+field('planFinish','结束时间（选填）',clock(r.b),'time');}$('#specific').innerHTML=content;
+  if(plannerKind(k)){const clock=v=>Number.isFinite(v)?String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0'):'';content+=options('planDone','完成状态',[['false','待完成'],['true','已完成']],String(r.id&&r.kind===k?((completedKinds.includes(k)&&!r.planDoneExplicit?true:r.done===true)):completedKinds.includes(k)))+field('planBegin','开始时间（选填）',clock(r.a),'time')+field('planFinish','结束时间（选填）',clock(r.b),'time');}$('#specific').innerHTML=content;
   if(['study','work','life'].includes(id)){const sel=form.elements.category;const add=()=>{sel.add(new Option('＋ 新建分类','__new_category__'));sel.add(new Option('⚙ 管理分类','__manage_category__'));sel.dataset.previous=sel.value};add();sel.onchange=()=>{const v=sel.value,old=sel.dataset.previous||'';if(!v.startsWith('__')){sel.dataset.previous=v;return}sel.value=old;categoryEditor(sel,v==='__new_category__'?'new':'manage',cats31(id),(a,n)=>{const next=structuredClone(state);next.categories31={...next.categories31,[id]:a};save(next);const chosen=n||old;sel.replaceChildren(...['',...new Set([...a,chosen].filter(Boolean))].map(c=>new Option(c,c)));sel.value=chosen;add()})}}
   if(u==='min') durationFields($('#specific'),r.value);
  }
@@ -439,7 +439,7 @@ window.dailyPlanner={
  subcats:c=>cats31(c==='学习'?'study':c==='工作'?'work':'life'),
  manageSubs(c,a){const n=structuredClone(state),p=c==='学习'?'study':c==='工作'?'work':'life';n.categories31={...n.categories31,[p]:a};save(n)},
  remove(id){const n=structuredClone(state);const r=n.records.find(r=>r.id===id);if(!r)return;if(n.records.some(x=>x.parent===id))throw Error("请先调整关联记录");n.trash=[...(n.trash||[]),{record:r,deletedAt:new Date().toISOString()}];n.records=n.records.filter(r=>r.id!==id);save(n)},
- today, rows:()=>state.records.filter(r=>r.page==='home'&&r.kind==='任务'||plannerKind(r.kind)).map(r=>({...r,done:completedKinds.includes(r.kind)&&!r.planDoneExplicit?true:(r.done??false),planCategory:r.planCategory||(r.page==='life'?(r.kind.startsWith('阅读')?'阅读':'健身'):undefined)})),
+ today, rows:()=>state.records.filter(r=>r.page==='home'&&r.kind==='任务'||plannerKind(r.kind)).map(r=>({...r,done:plannedKinds.includes(r.kind)?r.done===true:completedKinds.includes(r.kind)&&!r.planDoneExplicit?true:r.done===true,planCategory:r.planCategory||(r.page==='life'?(r.kind.startsWith('阅读')?'阅读':'健身'):undefined)})),
  write(id,patch){
   const next=structuredClone(state);
   let row=next.records.find(r=>r.id===id);
